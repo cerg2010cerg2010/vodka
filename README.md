@@ -1,5 +1,7 @@
 # VODKA
 
+> **This is vodka-amd**, a fork that follows [skuza-oss/vodka](https://github.com/skuza-oss/vodka) and is run and checked on an AMD Radeon RX 7800 XT. Its own notes (state on that card, launcher setup, a 1080p profile, offline checks) are in [AMD.md](AMD.md). Everything below is upstream's README. This fork has no releases: build it from source. The links, installers and support channels below are upstream's.
+
 **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
 
 VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply and focuses on pushing rendered frame rates, VRAM stability, and effortless PC setup.
