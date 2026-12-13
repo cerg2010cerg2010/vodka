@@ -1,8 +1,30 @@
 # VODKA on AMD Radeon: this fork's notes
 
-This fork follows [skuza-oss/vodka](https://github.com/skuza-oss/vodka) and adds no runtime code of
-its own at the moment. Upstream has experimental Radeon support since 0.7.0 (from
-[vodka-rdna](https://github.com/VGLALALA/vodka-rdna), larp-amd and LarpCity).
+This fork is [skuza-oss/vodka](https://github.com/skuza-oss/vodka) 0.7.0 plus the Radeon fixes that
+upstream has not merged yet. Upstream's own Radeon support (experimental, since 0.7.0) comes from
+[vodka-rdna](https://github.com/VGLALALA/vodka-rdna), larp-amd and LarpCity, and so do these.
+
+## What is added to upstream
+
+Each is a commit of its own with its author, so a rebase drops it once upstream has it.
+
+| Fix | What it is for | From |
+|---|---|---|
+| The first 60 tracing frames are held back (`LARP_RT_HOLD_FRAMES`) | Device hung on entering the world (measured on an RX 7600) | vodka-rdna aa1e59c |
+| Five pixel programs leave at the kill; no split-join widening on AMD | Device hung, RX 7000 and 9000 | vodka-rdna e48536b (v1.3.3) |
+| Freed buffer slots are held until the GPU is done with them | Device hung on a null texture read as a buffer | upstream PR 1163 |
+| Committed triangle fields are read only after a ray hits | Undefined reads on a miss | vodka-rdna 18c5722 |
+| Branches on a negated condition are turned around | No direct sunlight or sun shadows (AMD's compiler gets it wrong, measured on an RX 7800 XT) | upstream PR 1158 |
+| Classifier tile flags as `R32_UINT` (`LARP_CLASSIFIER_UINT`) | Rectangular blocks on roads, cars and shadows | upstream PR 1159 |
+| No fast float math (`LARP_AMD_FAST_FP=1` brings it back) | Black patches in shaded areas | upstream PR 1157 |
+| A repeated test behind a join is folded | Broken people in reflections and shadows | upstream PR 1162 |
+| In-place structure updates keep `ALLOW_COMPACTION` | Objects missing from reflections and lighting | upstream PR 1160 |
+| Shadow draws wait for their pipeline (`LARP_SHADOW_WAIT`) | Missing shadow casters | vodka-rdna 35afbfb |
+| 512 MiB of address space held below 4 GiB | Assertion at `+0x19f4f58` on startup, some Radeon cards | upstream PR 1376 |
+
+Not taken: vodka-rdna v1.4.0's faster rule for float math (fast flags `0x19`). It is hours old, and
+bit 0 of those flags stands for all of them in LLVM 3.7, so whether the driver keeps the NaN checks
+with it is not verified here.
 
 ## Why the fork's own fixes are gone
 
@@ -18,7 +40,7 @@ better ones, so the fork was rebased onto it and they were dropped:
 | `LARP_HEAP_FIRST_LANE`, `LARP_BVH_FENCES`, `LARP_NO_LIVE_QUADS` for five programs | The same switches; `LARP_NO_LIVE_QUADS` for every such program, with `LARP_KILLS_GO_ON` |
 | Breakable-glass prepass left out on every AMD card | Left out on RX 9000 and unknown cards only |
 | larp-amd's translations of four compute programs | Not needed: they compile |
-| No split-join widening in compute programs (larp-amd #348, RX 9070 XT) | Not there; the program it was for (c1eee35dbc50a9ef) compiles on an RX 7800 XT |
+| No split-join widening in compute programs (larp-amd #348) | Not there; back in this fork, see above |
 
 Upstream also has what this fork did not: globally coherent views in compute programs that meet at
 group barriers (`LARP_COHERENT_VIEWS`) and shadow mask fixes for 32-lane waves.
@@ -27,12 +49,13 @@ group barriers (`LARP_COHERENT_VIEWS`) and shadow mask fixes for 32-lane waves.
 
 Windows 11, driver 32.0.32029.2010, Ryzen with 12 threads, 32 GB.
 
-- Offline (`vodka prepare-shaders --prepare-mode full`, no game): 8,128 of the 19,048 shaders the
-  title had created in earlier runs went through translation and pipeline creation with no fault
-  in AMD's compiler; the run was stopped there, before its count of other refusals. The four
-  programs that faulted on 0.6.2, c1eee35dbc50a9ef and the glass prepass (cad3ecfdcdcf2a7d) all
-  make their pipelines.
-- In game: **not tested yet on 0.7.0.** The last build on 0.6.2 ran the world for two minutes at
+- Offline (no game), with the fixes above: all 19,048 shaders the title had created in earlier runs
+  make their pipelines, with no fault in AMD's compiler. `vodka prepare-shaders <folder>
+  --prepare-mode full` made 19,043 of them in 15 minutes (8 workers); the 5 it skips do not
+  translate and are replaced by `shaders/replace`, and `vodka translate --pipelines` makes those.
+- Tests: 1,149 passed, none failed (`cargo test --locked --lib -p larp-gpu -p larp-shader -p larp-hle
+  -p larp-game` and `cargo test --locked -p larp`).
+- In game: **not tested yet on 0.7.0 with these fixes.** The last build on 0.6.2 ran the world for two minutes at
   about 35 fps (1080p, FSR Native AA, 40 fps cap) with wrong lighting on cars and blocky shadows;
   with the four compute programs compiling it stopped on entering the world, in
   `amd_fidelityfx_framegeneration_dx12.dll` (a read at 0). Upstream's notes on that fault
@@ -92,3 +115,6 @@ git remote add upstream https://github.com/skuza-oss/vodka
 git fetch upstream
 git rebase upstream/main
 ```
+
+[vodka-rdna](https://github.com/VGLALALA/vodka-rdna) is worth a look at each update: Radeon fixes
+land there first.
