@@ -7,6 +7,7 @@ mod agility;
 mod census;
 mod copyback;
 mod first_person_fov;
+mod fork_defaults;
 mod heap_events;
 mod hooks;
 mod inspect;
@@ -217,6 +218,7 @@ enum Console {
 }
 
 fn main() -> Result<()> {
+    let defaults = fork_defaults::apply();
     #[cfg(windows)]
     tune_allocator();
     larp_core::logging::init();
@@ -238,6 +240,9 @@ fn main() -> Result<()> {
     std::hint::black_box("VODKA-CPU:x86-64-v3;");
     // Logs the whole marker so link-time optimisation cannot drop its text.
     tracing::info!(build = std::hint::black_box(BUILD_ID), "vodka build");
+    for (name, value) in &defaults {
+        tracing::info!(name, value = %value.to_string_lossy(), "vodka-amd default: not given by the launcher");
+    }
     larp_tracy::thread_name("larp-main");
     larp_tracy::wait_for_profiler();
     let cli = Cli::parse();
@@ -297,6 +302,7 @@ fn main() -> Result<()> {
             card_budget,
             title_args,
         } => {
+            let title_args = fork_defaults::title_args(title_args, std::env::var("LARP_SKIP_INTRO").ok().as_deref());
             // Mods load before the title is mapped and started, as LarpCity's do.
             if execute {
                 mods::start_ultrawide(exe.parent());

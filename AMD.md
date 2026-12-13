@@ -1,7 +1,8 @@
 # VODKA on AMD Radeon: this fork's notes
 
 This fork is [skuza-oss/vodka](https://github.com/skuza-oss/vodka) 0.7.0 plus the Radeon fixes that
-upstream has not merged yet. Upstream's own Radeon support (experimental, since 0.7.0) comes from
+upstream has not merged yet and a few defaults of its own (see
+[below](#running-it-from-a-launcher-that-builds-from-source)). Upstream's own Radeon support (experimental, since 0.7.0) comes from
 [vodka-rdna](https://github.com/VGLALALA/vodka-rdna), larp-amd and LarpCity, and so do these.
 
 ## What is added to upstream
@@ -55,24 +56,34 @@ Windows 11, driver 32.0.32029.2010, Ryzen with 12 threads, 32 GB.
   translate and are replaced by `shaders/replace`, and `vodka translate --pipelines` makes those.
 - Tests: 1,149 passed, none failed (`cargo test --locked --lib -p larp-gpu -p larp-shader -p larp-hle
   -p larp-game` and `cargo test --locked -p larp`).
-- In game: **not tested yet on 0.7.0 with these fixes.** The last build on 0.6.2 ran the world for two minutes at
-  about 35 fps (1080p, FSR Native AA, 40 fps cap) with wrong lighting on cars and blocky shadows;
-  with the four compute programs compiling it stopped on entering the world, in
-  `amd_fidelityfx_framegeneration_dx12.dll` (a read at 0). Upstream's notes on that fault
-  (`ffx::device_removed`) say the device was already lost by then.
+- In game: a session of three hours (2026-12-13) with no GPU error, no stall over a second and about
+  31 fps in the world, where the last build on 0.6.2 stopped on entering it. It ran at a 3840x2160
+  output with the title's own upscaler, medium quality and no frame generation, and held up to 14.2
+  of 15.4 GB of card memory. At 1080p with FSR Native AA and frame generation only a minute in the
+  world has been played, at about 32 fps: the CPU sets the frame rate.
 - A first start is slow: the heaviest compute programs take 4 to 5 s each in AMD's compiler, with
   larp-amd's translations too. Later starts load them from the cache.
 
 ## Running it from a launcher that builds from source
 
 - Build: `cargo build --release --locked -p larp`; executable: `target\release\vodka.exe`.
-- Arguments: `run "<game executable>" --execute -- -skipToIIS` (`-skipToIIS` skips the opening
-  videos, as upstream's launcher does by default).
-- Environment: `LARP_SHADER_REPLACE=<checkout>\target\shader-replace`, `LARP_FSR_PATH=<folder of
-  the FidelityFX DLLs>`, `LARP_RESOLUTION=1920x1080` (taken at launch only, never from
-  `settings.ini`), and folders of their own in `LARP_CACHE_DIR` and `LARP_DATA_DIR` if another larp
-  build is installed. `LARP_D3D12_DRED=1` adds device-removed details to crash reports.
+- Arguments: `run "<game executable>" --execute`.
 - `scripts\get-runtimes.ps1 -Components D3D12,FSR,SDL3` downloads the runtimes an AMD card uses.
+
+Nothing else is needed. Where the launcher gives no value, this fork uses its own
+(`apps/larp/src/fork_defaults.rs`), and the log names each one it used:
+
+| Value | This fork's default | To change it |
+|---|---|---|
+| `LARP_DATA_DIR`, `LARP_CACHE_DIR` | `%LOCALAPPDATA%\vodka-amd\data` and `cache`, not larp's folders; `data` and `cache` beside the executable still win | Set them |
+| `LARP_RESOLUTION` | `1920x1080` | Set it, or set it empty for the title's own size |
+| `LARP_FSR_PATH` | `fsr` beside the executable, if the FidelityFX loader is there | Set it |
+| Opening videos | Skipped (`-skipToIIS`) when the title is given no arguments | `LARP_SKIP_INTRO=0` |
+
+They are in the code because a launcher's update can reset its own list of runners: upstream's
+defaults then put this build's saves in larp's folder and bring back 4K and the videos.
+
+`LARP_D3D12_DRED=1` adds device-removed details to crash reports and stays off by default.
 
 ## A 1080p profile
 
